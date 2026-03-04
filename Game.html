@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Goat-Tiger: Bagh Chal</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --board-bg: #e6c27e;
+            --line-color: #4e342e;
+            --highlight: rgba(255, 235, 59, 0.6);
+            --tiger-color: #ff5722;
+            --goat-color: #f5f5f5;
+            --btn-color: #4CAF50;
+            --text-color: #fff;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        /* --- MENUS --- */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { font-size: 2.5rem; color: #ff9800; text-shadow: 2px 2px #000; margin-bottom: 10px;}
+        h2 { margin-top: 0; color: #ffcc80; }
+
+        .menu-btn {
+            background: #333;
+            border: 2px solid #ff9800;
+            color: white;
+            padding: 15px 30px;
+            margin: 10px;
+            font-size: 1.2rem;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 80%;
+            max-width: 300px;
+            transition: 0.2s;
+        }
+        .menu-btn:active { transform: scale(0.95); background: #444; }
+        
+        .modal-content {
+            background: #2d2d2d;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            border: 1px solid #555;
+            text-align: left;
+            line-height: 1.6;
+        }
+
+        /* --- GAME HUD --- */
+        #game-ui {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            padding-top: 10px;
+        }
+
+        .hud-panel {
+            background: #333;
+            width: 90%;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+        }
+
+        .turn-indicator {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #ffeb3b;
+        }
+
+        .stats-small { font-size: 0.9rem; color: #ccc; text-align: right; }
+
+        /* --- BOARD --- */
+        .board-wrapper {
+            position: relative;
+            width: 340px;
+            height: 340px;
+            background: var(--board-bg);
+            border: 8px solid #5d4037;
+            border-radius: 4px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        svg {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+        }
+        line { stroke: var(--line-color); stroke-width: 4; stroke-linecap: round; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            width: 100%; height: 100%;
+            position: absolute; top: 0; left: 0;
+        }
+
+        .cell {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        .piece {
+            width: 65%; height: 65%;
+            border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.6);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        .tiger {
+            background: radial-gradient(circle at 30% 30%, #ffab91, var(--tiger-color));
+            border: 2px solid #bf360c;
+        }
+        .goat {
+            background: radial-gradient(circle at 30% 30%, #ffffff, #bdbdbd);
+            border: 2px solid #616161;
+        }
+
+        /* Animations & Highlights */
+        .selected {
+            box-shadow: 0 0 15px 5px #ffeb3b;
+            transform: scale(1.15);
+            z-index: 20;
+        }
+
+        .valid-move::after {
+            content: '';
+            position: absolute;
+            width: 25%; height: 25%;
+            background: rgba(0, 200, 0, 0.6);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+
+        /* Message Toast */
+        #msg-toast {
+            position: fixed;
+            bottom: 80px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        #msg-toast.show { opacity: 1; }
+
+        .btn-small {
+            padding: 5px 10px;
+            background: #d32f2f;
+            border: none;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- MAIN MENU -->
+    <div id="menu-screen" class="screen">
+        <h1>Goat-Tiger</h1>
+        <div style="font-size: 0.9rem; color: #aaa; margin-bottom: 20px;">The Strategic Hunt</div>
+        
+        <button class="menu-btn" onclick="startGame('friend')">Play vs Friend</button>
+        <button class="menu-btn" onclick="startGame('computer')">Play vs Computer</button>
+        <button class="menu-btn" onclick="showOnlineAlert()">Play Online</button>
+        <button class="menu-btn" style="border-color: #2196F3;" onclick="showScreen('rules-screen')">Instructions</button>
+        <button class="menu-btn" style="border-color: #9C27B0;" onclick="showStats()">Achievements</button>
+    </div>
+
+    <!-- RULES SCREEN -->
+    <div id="rules-screen" class="screen hidden">
+        <h2>How to Play</h2>
+        <div class="modal-content">
+            <p><strong>Objective:</strong><br>
+            🐯 <b>Tigers:</b> Capture 5 goats.<br>
+            🐐 <b>Goats:</b> Surround tigers so they can't move.</p>
+
+            <p><strong>Phase 1: Placement</strong><br>
+            - Goats move first. Place one goat on any empty spot.<br>
+            - Tigers move one step to a connected spot.<br>
+            - Tigers can capture during this phase!</p>
+
+            <p><strong>Phase 2: Movement</strong><br>
+            - Once all 20 goats are placed, goats can move to adjacent connected spots.<br>
+            - Tigers continue to move or capture.</p>
+
+            <p><strong>Capturing:</strong><br>
+            - Tigers capture by jumping over a goat into an empty spot behind it (Checkers style).<br>
+            - Only straight lines allowed.</p>
+
+            <p><strong>Movement Rule:</strong><br>
+            - You can only move along the drawn lines!</p>
+        </div>
+        <button class="menu-btn" onclick="showScreen('menu-screen')">Back</button>
+    </div>
+
+    <!-- ACHIEVEMENTS SCREEN -->
+    <div id="stats-screen" class="screen hidden">
+        <h2>Achievements</h2>
+        <div class="modal-content" style="text-align: center;">
+            <h3>Your Stats</h3>
+            <p>Goat Wins: <span id="stat-goat-wins" style="color:#4CAF50; font-weight:bold;">0</span></p>
+            <p>Tiger Wins: <span id="stat-tiger-wins" style="color:#ff5722; font-weight:bold;">0</span></p>
+            <p>Total Games: <span id="stat-total">0</span></p>
+            <hr>
+            <p>Current Streak: <span id="stat-streak">0</span></p>
+        </div>
+        <button class="menu-btn" onclick="resetStats()">Reset Stats</button>
+        <button class="menu-btn" onclick="showScreen('menu-screen')">Back</button>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="screen hidden" style="background: #222;">
+        
+        <div id="game-ui">
+            <div class="hud-panel">
+                <div>
+                    <div class="turn-indicator" id="turn-text">Player's Turn</div>
+                    <div style="font-size: 0.8rem; color:#aaa;" id="phase-text">Phase: Placement</div>
+                </div>
+                <button class="btn-small" onclick="quitGame()">Quit</button>
+            </div>
+
+            <div class="board-wrapper">
+                <!-- SVG Lines -->
+                <svg id="board-svg">
+                    <!-- Lines generated by JS -->
+                </svg>
+
+                <!-- Grid -->
+                <div class="grid" id="grid">
+                    <!-- Cells generated by JS -->
+                </div>
+            </div>
+
+            <div class="hud-panel" style="margin-top: 15px;">
+                <div class="stats-small">
+                    Goats: <span id="cnt-placed">0</span>/20<br>
+                    Dead: <span id="cnt-dead" style="color: #ff5722">0</span>/5
+                </div>
+                <div id="ai-status" style="font-size: 0.8rem; color: #2196F3; display:none;">AI Thinking...</div>
+            </div>
+        </div>
+        <div id="msg-toast">Invalid Move</div>
+    </div>
+
+    <script>
+        /* --- GAME LOGIC & CONFIG --- */
+        const BOARD_SIZE = 5;
+        const TIGER = 2;
+        const GOAT = 1;
+        const EMPTY = 0;
+
+        let board = [];
+        let turn = 'goat'; // 'goat' or 'tiger'
+        let gameMode = 'friend'; // 'friend', 'computer'
+        let phase = 1; // 1 = Placement, 2 = Movement
+        let goatsPlaced = 0;
+        let goatsDead = 0;
+        let selectedIdx = null;
+        let isGameOver = false;
+
+        // Adjacency List (Who connects to whom?)
+        // Standard Bagh Chal: All orthogonal, plus diagonals on alternating nodes.
+        // Even indices (0, 2, 4...) have diagonals. Odd do not.
+        const ADJACENCY = {};
+
+        function initGraph() {
+            // Build the graph
+            for (let i = 0; i < 25; i++) {
+                ADJACENCY[i] = [];
+                let r = Math.floor(i / 5);
+                let c = i % 5;
+
+                // Directions: N, NE, E, SE, S, SW, W, NW
+                // Changes in Index: -5, -4, +1, +6, +5, +4, -1, -6
+                // Valid only if visual line exists.
+                
+                // Orthogonal (Always exist)
+                checkAdd(i, r, c, -1, 0); // N
+                checkAdd(i, r, c, 1, 0);  // S
+                checkAdd(i, r, c, 0, -1); // W
+                checkAdd(i, r, c, 0, 1);  // E
+
+                // Diagonals (Only on even indices: 0, 2, 4, 6, 8...)
+                if (i % 2 === 0) {
+                    checkAdd(i, r, c, -1, -1); // NW
+                    checkAdd(i, r, c, -1, 1);  // NE
+                    checkAdd(i, r, c, 1, -1);  // SW
+                    checkAdd(i, r, c, 1, 1);   // SE
+                }
+            }
+        }
+
+        function checkAdd(currIdx, r, c, dr, dc) {
+            let nr = r + dr;
+            let nc = c + dc;
+            if (nr >= 0 && nr < 5 && nc >= 0 && nc < 5) {
+                ADJACENCY[currIdx].push(nr * 5 + nc);
+            }
+        }
+
+        /* --- UI FUNCTIONS --- */
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function toast(msg) {
+            const el = document.getElementById('msg-toast');
+            el.innerText = msg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 2000);
+        }
+
+        function updateHUD() {
+            const turnSpan = document.getElementById('turn-text');
+            const phaseSpan = document.getElementById('phase-text');
+            
+            let playerText = turn === 'goat' ? "Goat's Turn" : "Tiger's Turn";
+            if (gameMode === 'computer' && turn === 'tiger') playerText = "Computer Thinking...";
+
+            turnSpan.innerText = playerText;
+            turnSpan.style.color = turn === 'goat' ? "#f5f5f5" : "#ff5722";
+            
+            phaseSpan.innerText = phase === 1 ? "Phase: Placement" : "Phase: Movement";
+            document.getElementById('cnt-placed').innerText = goatsPlaced;
+            document.getElementById('cnt-dead').innerText = goatsDead;
+        }
+
+        /* --- CORE GAMEPLAY --- */
+        function startGame(mode) {
+            gameMode = mode;
+            resetGame();
+            showScreen('game-screen');
+            drawLines();
+        }
+
+        function resetGame() {
+            board = Array(25).fill(EMPTY);
+            // Place tigers in corners
+            board[0] = TIGER; board[4] = TIGER; board[20] = TIGER; board[24] = TIGER;
+            
+            turn = 'goat';
+            phase = 1;
+            goatsPlaced = 0;
+            goatsDead = 0;
+            selectedIdx = null;
+            isGameOver = false;
+            
+            renderBoard();
+            updateHUD();
+        }
+
+        function handleCellClick(idx) {
+            if (isGameOver) return;
+            if (gameMode === 'computer' && turn === 'tiger') return; // Wait for AI
+
+            if (turn === 'goat') {
+                handleGoatInput(idx);
+            } else {
+                handleTigerInput(idx);
+            }
+        }
+
+        function handleGoatInput(idx) {
+            // Phase 1: Placement
+            if (phase === 1) {
+                if (board[idx] === EMPTY) {
+                    placeGoat(idx);
+                } else {
+                    toast("Spot occupied!");
+                }
+            } 
+            // Phase 2: Movement
+            else {
+                if (board[idx] === GOAT) {
+                    selectedIdx = idx;
+                    renderBoard();
+                } else if (board[idx] === EMPTY && selectedIdx !== null) {
+                    if (isValidMove(selectedIdx, idx)) {
+                        movePiece(selectedIdx, idx);
+                        selectedIdx = null;
+                        passTurn();
+                    } else {
+                        toast("Must move along lines!");
+                    }
+                }
+            }
+        }
+
+        function handleTigerInput(idx) {
+            if (board[idx] === TIGER) {
+                selectedIdx = idx;
+                renderBoard();
+            } else if (board[idx] === EMPTY && selectedIdx !== null) {
+                // Try Move
+                if (isValidMove(selectedIdx, idx)) {
+                    movePiece(selectedIdx, idx);
+                    selectedIdx = null;
+                    passTurn();
+                } 
+                // Try Capture
+                else {
+                    let jumpMid = getJumpCapture(selectedIdx, idx);
+                    if (jumpMid !== -1) {
+                        capture(selectedIdx, idx, jumpMid);
+                        selectedIdx = null;
+                        checkWin();
+                        if (!isGameOver) passTurn();
+                    } else {
+                        toast("Invalid Tiger Move.");
+                    }
+                }
+            }
+        }
+
+        /* --- ACTIONS --- */
+        function placeGoat(idx) {
+            board[idx] = GOAT;
+            goatsPlaced++;
+            if (goatsPlaced === 20) phase = 2;
+            passTurn();
+        }
+
+        function movePiece(from, to) {
+            board[to] = board[from];
+            board[from] = EMPTY;
+        }
+
+        function capture(from, to, mid) {
+            movePiece(from, to);
+            board[mid] = EMPTY; // Remove goat
+            goatsDead++;
+            toast("Tiger ate a Goat!");
+        }
+
+        function passTurn() {
+            checkWin();
+            if (isGameOver) return;
+
+            turn = (turn === 'goat') ? 'tiger' : 'goat';
+            selectedIdx = null;
+            renderBoard();
+            updateHUD();
+
+            if (gameMode === 'computer' && turn === 'tiger') {
+                setTimeout(aiMove, 800);
+            }
+        }
+
+        /* --- RULES LOGIC --- */
+        function isValidMove(from, to) {
+            // Must be in adjacency list
+            return ADJACENCY[from].includes(to);
+        }
+
+        function getJumpCapture(from, to) {
+            // Check straight line distance of 2
+            let r1 = Math.floor(from/5), c1 = from%5;
+            let r2 = Math.floor(to/5), c2 = to%5;
+            
+            let dr = r2 - r1;
+            let dc = c2 - c1;
+
+            if (Math.abs(dr) > 2 || Math.abs(dc) > 2) return -1;
+            if (Math.abs(dr) !== 2 && Math.abs(dc) !== 2) return -1;
+
+            // Check if center is strictly between
+            let mr = r1 + dr/2;
+            let mc = c1 + dc/2;
+            let mid = mr*5 + mc;
+
+            // Check connectivity: Can we actually jump physically?
+            // A jump implies existing connections. 
+            // from->mid MUST exist, and mid->to MUST exist.
+            if (!ADJACENCY[from].includes(mid)) return -1;
+
+            if (board[mid] === GOAT) return mid;
+            return -1;
+        }
+
+        function checkWin() {
+            if (goatsDead >= 5) {
+                endGame("Tiger");
+            } else if (isTigersTrapped()) {
+                endGame("Goat");
+            }
+        }
+
+        function isTigersTrapped() {
+            let tigers = board.map((v, i) => v === TIGER ? i : -1).filter(i => i !== -1);
+            for (let t of tigers) {
+                // Check Moves
+                let neighbors = ADJACENCY[t];
+                for (let n of neighbors) {
+                    if (board[n] === EMPTY) return false;
+                }
+                // Check Jumps
+                // Check all directions for jumps
+                let r = Math.floor(t/5), c = t%5;
+                let dirs = [[-1,0],[1,0],[0,-1],[0,1], [-1,-1],[-1,1],[1,-1],[1,1]];
+                for (let d of dirs) {
+                    let nR = r + d[0], nC = c + d[1]; // neighbor
+                    let jR = r + d[0]*2, jC = c + d[1]*2; // jump target
+                    
+                    // Check bounds for jump target
+                    if (jR>=0 && jR<5 && jC>=0 && jC<5) {
+                        let nIdx = nR*5 + nC;
+                        let jIdx = jR*5 + jC;
+                        // Logic: Connected to neighbor? Neighbor is Goat? Jump spot empty?
+                        if (ADJACENCY[t].includes(nIdx)) {
+                            if (board[nIdx] === GOAT && board[jIdx] === EMPTY) return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        /* --- AI (SIMPLE) --- */
+        function aiMove() {
+            if (isGameOver) return;
+            
+            let bestMove = null;
+            let tigers = board.map((v, i) => v === TIGER ? i : -1).filter(i => i !== -1);
+
+            // 1. Try to capture
+            for (let t of tigers) {
+                // Check potential jump spots roughly
+                // Iterate all empty spots to see if reachable by jump
+                for(let i=0; i<25; i++) {
+                    if(board[i] === EMPTY) {
+                        let mid = getJumpCapture(t, i);
+                        if(mid !== -1) {
+                            capture(t, i, mid);
+                            checkWin();
+                            if(!isGameOver) passTurn();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // 2. Try to move (Greedy: Towards center or random)
+            let moves = [];
+            for (let t of tigers) {
+                let neighbors = ADJACENCY[t];
+                for (let n of neighbors) {
+                    if (board[n] === EMPTY) {
+                        moves.push({from: t, to: n});
+                    }
+                }
+            }
+
+            if (moves.length > 0) {
+                // Pick a move that gets closer to center (index 12) or random
+                moves.sort(() => Math.random() - 0.5);
+                movePiece(moves[0].from, moves[0].to);
+                passTurn();
+            } else {
+                // Stuck? No moves, Game handles trapped check automatically
+                passTurn(); 
+            }
+        }
+
+        /* --- STATS & STORAGE --- */
+        function endGame(winner) {
+            isGameOver = true;
+            toast(winner + " Wins!");
+            
+            // Update Stats
+            let stats = JSON.parse(localStorage.getItem('gt_stats')) || {gw:0, tw:0, total:0, streak:0};
+            stats.total++;
+            if (winner === 'Goat') {
+                stats.gw++;
+                stats.streak++;
+            } else {
+                stats.tw++;
+                stats.streak = 0;
+            }
+            localStorage.setItem('gt_stats', JSON.stringify(stats));
+
+            setTimeout(() => {
+                alert("Game Over! " + winner + " wins.");
+                showScreen('menu-screen');
+            }, 1000);
+        }
+
+        function showStats() {
+            let stats = JSON.parse(localStorage.getItem('gt_stats')) || {gw:0, tw:0, total:0, streak:0};
+            document.getElementById('stat-goat-wins').innerText = stats.gw;
+            document.getElementById('stat-tiger-wins').innerText = stats.tw;
+            document.getElementById('stat-total').innerText = stats.total;
+            document.getElementById('stat-streak').innerText = stats.streak;
+            showScreen('stats-screen');
+        }
+
+        function resetStats() {
+            localStorage.removeItem('gt_stats');
+            showStats();
+        }
+
+        /* --- DRAWING & SETUP --- */
+        function drawLines() {
+            const svg = document.getElementById('board-svg');
+            svg.innerHTML = ''; // clear
+            
+            // Draw lines based on Adjacency
+            // To avoid double drawing, only draw if to > from
+            for(let from=0; from<25; from++) {
+                let neighbors = ADJACENCY[from];
+                let r1 = Math.floor(from/5), c1 = from%5;
+                
+                neighbors.forEach(to => {
+                    if (to > from) {
+                        let r2 = Math.floor(to/5), c2 = to%5;
+                        let line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                        
+                        // Convert Grid coord to %
+                        line.setAttribute("x1", (c1 * 20 + 10) + "%");
+                        line.setAttribute("y1", (r1 * 20 + 10) + "%");
+                        line.setAttribute("x2", (c2 * 20 + 10) + "%");
+                        line.setAttribute("y2", (r2 * 20 + 10) + "%");
+                        svg.appendChild(line);
+                    }
+                });
+            }
+        }
+
+        function renderBoard() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < 25; i++) {
+                let cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.onclick = () => handleCellClick(i);
+
+                // Add Piece
+                if (board[i] !== EMPTY) {
+                    let p = document.createElement('div');
+                    p.className = board[i] === TIGER ? 'piece tiger' : 'piece goat';
+                    // Highlight selected
+                    if (i === selectedIdx) p.classList.add('selected');
+                    cell.appendChild(p);
+                }
+
+                // Hint: Show valid moves for selected
+                if (selectedIdx !== null && !isGameOver) {
+                    // Standard Move Hint
+                    if (board[i] === EMPTY && isValidMove(selectedIdx, i)) {
+                        if (board[selectedIdx] === GOAT && phase === 2) cell.classList.add('valid-move');
+                        if (board[selectedIdx] === TIGER) cell.classList.add('valid-move');
+                    }
+                    // Capture Hint (Tiger)
+                    if (board[i] === EMPTY && board[selectedIdx] === TIGER) {
+                         if (getJumpCapture(selectedIdx, i) !== -1) cell.classList.add('valid-move');
+                    }
+                }
+
+                grid.appendChild(cell);
+            }
+        }
+
+        function showOnlineAlert() {
+            alert("Online Multiplayer Mode:\n\nThis requires a backend server to connect players. \n\nFor this demo, please use 'Play vs Friend' (local) or 'Play vs Computer'.");
+        }
+
+        function quitGame() {
+            if(confirm("Quit current game?")) {
+                showScreen('menu-screen');
+            }
+        }
+
+        // Initialize Graph Logic
+        initGraph();
+
+    </script>
+</body>
+</html>
